@@ -63,10 +63,11 @@ function validateAndParseDob(dob, dobParts) {
 }
 
 function getCookieOptions() {
+    const isProd = process.env.NODE_ENV === 'production';
     return {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        secure: isProd,
+        sameSite: process.env.COOKIE_SAME_SITE || (isProd ? 'none' : 'lax'),
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     };
 }
@@ -227,10 +228,11 @@ async function loginUser(req, res) {
 }
 
 async function logoutUser(req, res) {
+    const isProd = process.env.NODE_ENV === 'production';
     res.clearCookie('token', {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax'
+        secure: isProd,
+        sameSite: process.env.COOKIE_SAME_SITE || (isProd ? 'none' : 'lax')
     });
 
     return res.status(200).json({
