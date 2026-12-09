@@ -7,6 +7,35 @@ const { redisClient } = require('./config/redis');
 function createApp() {
     const app = express();
 
+    // Trust Render / reverse-proxy headers for accurate IP rate limiting and protocol detection
+    app.set('trust proxy', 1);
+
+    // Production-safe CORS middleware supporting cross-origin HTTP-only cookies
+    const configuredOrigins = (process.env.CORS_ORIGIN || process.env.FRONTEND_URL || '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean);
+
+    app.use((req, res, next) => {
+        const origin = req.headers.origin;
+        const isDevOrigin = process.env.NODE_ENV !== 'production' && origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+        const isAllowed = origin && (configuredOrigins.includes(origin) || isDevOrigin);
+
+        if (isAllowed) {
+            res.setHeader('Access-Control-Allow-Origin', origin);
+            res.setHeader('Access-Control-Allow-Credentials', 'true');
+            res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+            res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+            res.setHeader('Vary', 'Origin');
+        }
+
+        if (req.method === 'OPTIONS') {
+            return res.sendStatus(204);
+        }
+
+        next();
+    });
+
     // Serve public uploads statically
     app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
